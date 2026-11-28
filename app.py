@@ -36,10 +36,16 @@ class H(BaseHTTPRequestHandler):
    if path=='/api/login' and method=='POST':
     name=d['name'].strip(); p=d['password']; row=c.execute('SELECT * FROM users WHERE name=?',(name,)).fetchone()
     if not row and not c.execute('SELECT 1 FROM users').fetchone():
+     if os.environ.get('RENDER') == 'true':
+      admin_name = os.environ.get('ADMIN_USERNAME', '')
+      admin_pass = os.environ.get('ADMIN_PASSWORD', '')
+      if not admin_name or not admin_pass or name != admin_name or not secrets.compare_digest(p, admin_pass):
+       return self.reply({'error':'Administrator setup restricted'},403)
+
      if not 2<=len(name)<=50 or len(p)<8:raise ValueError('Name 2–50 characters; password at least 8 characters')
      c.execute('INSERT INTO users(name,password,role) VALUES(?,?,?)',(name,password(p),'admin')); row=c.execute('SELECT * FROM users WHERE name=?',(name,)).fetchone()
     if not row or not secrets.compare_digest(row['password'],password(p,row['password'].split(':')[0])):return self.reply({'error':'Invalid credentials'},401)
-    t=secrets.token_hex(32); c.execute('INSERT INTO sessions VALUES(?,?)',(t,row['id'])); c.commit(); return self.reply({'ok':True},cookie='wb='+t+'; HttpOnly; SameSite=Strict; Path=/')
+    t=secrets.token_hex(32); c.execute('INSERT INTO sessions VALUES(?,?)',(t,row['id'])); c.commit(); return self.reply({'ok':True},cookie='wb='+t+'; HttpOnly; SameSite=Strict; Path=/' + ('; Secure' if os.environ.get('RENDER') == 'true' else ''))
    if not u:return self.reply({'error':'Sign in required'},401)
    if path=='/api/state' and method=='GET':return self.reply({'me':dict(u),'users':[dict(x) for x in c.execute('SELECT id,name,role FROM users')],'tasks':[dict(x) for x in c.execute('SELECT * FROM tasks')],'files':[dict(x) for x in c.execute('SELECT id,task,name FROM files')],'events':[dict(x) for x in c.execute('SELECT * FROM events ORDER BY id DESC LIMIT 30')]})
    if path=='/api/events' and method=='GET':
