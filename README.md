@@ -26,7 +26,7 @@ Run:
 
     python3 app.py
 
-Open http://localhost:8000
+Open https://workboard-sr8z.onrender.com
 
 ## Testing
 
